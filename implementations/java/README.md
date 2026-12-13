@@ -20,7 +20,7 @@ To use this artifact in a Java application, add the following dependency to the 
 <dependency>
     <groupId>com.clean-arch-enablers</groupId>
     <artifactId>clean-trier</artifactId>
-    <version>1.0.0-RC2</version>
+    <version>1.0.0-RC3</version>
 </dependency>
 ```
 
@@ -153,10 +153,12 @@ try {
         throw new IllegalStateException("Inventory service unavailable");
     };
     var cachedStock = Map.of("SKU-42", 12);
+    Map<Class<? extends Exception>, RetryPolicy> policies = Map.of(
+            IllegalStateException.class, RetryPolicy.of(2, 10, TimeUnit.MILLISECONDS),
+            NumberFormatException.class, RetryPolicy.of(0, 0, TimeUnit.MILLISECONDS));
 
     int available = Trier.of(fetchStock, "SKU-42")
-            .retryOn(IllegalStateException.class, RetryPolicy.of(2, 10, TimeUnit.MILLISECONDS))
-            .retryOn(NumberFormatException.class, 0, 0, TimeUnit.MILLISECONDS)
+            .retryOn(policies)
             .fallback(cachedStock::get)
             .onExhaustion(status -> new NoRetriesLeftException("Inventory lookup retries exhausted", status))
             .onUnexpectedExceptions(cause -> new InternalMappedException("Inventory lookup failed", cause))
@@ -197,6 +199,7 @@ The policies govern [when to retry](../../concept/README.md#retry). Subscribers 
 | --- | --- |
 | `retryOn(Class<? extends Exception> type, int maxRetries, long baseTime, TimeUnit unit)` | Set a retry policy from its parameters. |
 | `retryOn(Class<? extends Exception> type, RetryPolicy policy)` | Set a reusable retry policy. |
+| `retryOn(Map<? extends Class<? extends Exception>, RetryPolicy> policies)` | Copy all entries into the builder, replacing policies for matching keys. A null map, key, or value causes a `NullPointerException` before any changes are applied. |
 
 | Global observer API | Use |
 | --- | --- |
