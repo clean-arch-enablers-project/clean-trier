@@ -205,13 +205,23 @@ class TrierTest {
     }
 
     @Test
+    void nullPolicyMapLeavesExistingRegistrationsUnchanged() {
+        var builder = failing(new IllegalStateException())
+                .retryOn(IllegalStateException.class, 1, 0, TimeUnit.MILLISECONDS);
+
+        assertSame(builder, builder.retryOn(null));
+        var trier = builder.onUnexpectedExceptions(MAP_FAILURE);
+        var failure = assertThrows(NoRetriesLeftException.class, trier::execute);
+        assertEquals(1, failure.getFailureStatus().totalOfRetries());
+    }
+
+    @Test
     void rejectsInvalidBulkPoliciesWithoutPartiallyUpdatingTheBuilder() {
         var builder = failing(new IllegalStateException());
         var once = RetryPolicy.of(1, 0, TimeUnit.MILLISECONDS);
         var policies = new LinkedHashMap<Class<? extends Exception>, RetryPolicy>();
         policies.put(IllegalStateException.class, once);
         policies.put(Exception.class, null);
-        assertThrows(NullPointerException.class, () -> builder.retryOn(null));
         assertThrows(NullPointerException.class, () -> builder.retryOn(policies));
         policies.remove(Exception.class);
         policies.put(null, once);

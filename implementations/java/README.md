@@ -20,7 +20,7 @@ To use this artifact in a Java application, add the following dependency to the 
 <dependency>
     <groupId>com.clean-arch-enablers</groupId>
     <artifactId>clean-trier</artifactId>
-    <version>1.0.0-RC3</version>
+    <version>1.0.0-RC4</version>
 </dependency>
 ```
 
@@ -199,7 +199,7 @@ The policies govern [when to retry](../../concept/README.md#retry). Subscribers 
 | --- | --- |
 | `retryOn(Class<? extends Exception> type, int maxRetries, long baseTime, TimeUnit unit)` | Set a retry policy from its parameters. |
 | `retryOn(Class<? extends Exception> type, RetryPolicy policy)` | Set a reusable retry policy. |
-| `retryOn(Map<? extends Class<? extends Exception>, RetryPolicy> policies)` | Copy all entries into the builder, replacing policies for matching keys. A null map, key, or value causes a `NullPointerException` before any changes are applied. |
+| `retryOn(Map<? extends Class<? extends Exception>, RetryPolicy> policies)` | Copy all entries into the builder, replacing policies for matching keys. A null map leaves the builder unchanged. A null key or value causes a `NullPointerException` before any changes are applied. |
 
 | Global observer API | Use |
 | --- | --- |
