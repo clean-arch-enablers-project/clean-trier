@@ -19,7 +19,9 @@ import java.io.ByteArrayOutputStream;
 import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.Callable;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
@@ -177,6 +179,47 @@ class TrierTest {
         assertAll(
                 () -> assertEquals(2, failure.getFailureStatus().totalOfRetries()),
                 () -> assertEquals(2, notifications.size()));
+    }
+
+    @Test
+    void bulkPoliciesMergeWithExistingRegistrationsAndIgnoreLaterMapChanges() {
+        var attempts = new AtomicInteger();
+        var builder = Trier.of((Runnable) () -> {
+            switch (attempts.incrementAndGet()) {
+                case 1 -> throw new IllegalStateException();
+                case 2 -> throw new NumberFormatException();
+                case 3 -> throw new UnsupportedOperationException();
+                default -> { }
+            }
+        }).retryOn(IllegalStateException.class, 1, 0, TimeUnit.MILLISECONDS)
+                .retryOn(IllegalArgumentException.class, 0, 0, TimeUnit.MILLISECONDS);
+        var once = RetryPolicy.of(1, 0, TimeUnit.MILLISECONDS);
+        var policies = new LinkedHashMap<Class<? extends Exception>, RetryPolicy>();
+        policies.put(IllegalArgumentException.class, once);
+        policies.put(UnsupportedOperationException.class, once);
+
+        assertSame(builder, builder.retryOn(policies));
+        policies.clear();
+        builder.retryOn(Map.of()).onUnexpectedExceptions(MAP_FAILURE).execute();
+        assertEquals(4, attempts.get());
+    }
+
+    @Test
+    void rejectsInvalidBulkPoliciesWithoutPartiallyUpdatingTheBuilder() {
+        var builder = failing(new IllegalStateException());
+        var once = RetryPolicy.of(1, 0, TimeUnit.MILLISECONDS);
+        var policies = new LinkedHashMap<Class<? extends Exception>, RetryPolicy>();
+        policies.put(IllegalStateException.class, once);
+        policies.put(Exception.class, null);
+        assertThrows(NullPointerException.class, () -> builder.retryOn(null));
+        assertThrows(NullPointerException.class, () -> builder.retryOn(policies));
+        policies.remove(Exception.class);
+        policies.put(null, once);
+        assertThrows(NullPointerException.class, () -> builder.retryOn(policies));
+
+        var trier = builder.onUnexpectedExceptions(MAP_FAILURE);
+        var failure = assertThrows(InternalMappedException.class, trier::execute);
+        assertEquals("Test action failed", failure.getBriefPublicMessage());
     }
 
     @Test

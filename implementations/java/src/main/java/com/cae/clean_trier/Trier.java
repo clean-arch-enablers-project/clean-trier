@@ -214,6 +214,18 @@ public final class Trier<I, O> {
         }
 
         /**
+         * Adds all supplied policies, replacing existing policies for the same exception types.
+         * Later changes to the supplied map do not affect this builder.
+         * @param policies retry policies keyed by exception type
+         * @return this builder
+         * @throws NullPointerException if the map, a key or a policy is null, leaving the builder unchanged
+         */
+        public TrierBuilder<I, O> retryOn(Map<? extends Class<? extends Exception>, RetryPolicy> policies) {
+            retryPolicies.putAll(Map.copyOf(policies));
+            return this;
+        }
+
+        /**
          * Sets a function fallback receiving the original input.
          * @param recovery the non-null recovery action
          * @return this builder
